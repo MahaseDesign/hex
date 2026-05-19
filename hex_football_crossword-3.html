@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hex Football Crossword</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;600;700&display=swap');
+
+:root {
+  --gold: #f5c518;
+  --bright: #22c45a;
+  --dark: #0d0d0d;
+  --panel: #101820;
+  --line: #1e2d3d;
+  --msb-col: #1a3a5c;
+  --lsb-col: #1a3a2a;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--dark); color:#f0f0f0; font-family:'Barlow Condensed',sans-serif; }
+
+header {
+  background:linear-gradient(160deg,#070f07,#0d1f0d 60%,#070f07);
+  border-bottom:3px solid var(--gold);
+  padding:18px 16px 14px;
+  text-align:center;
+}
+header h1 {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(1.1rem,3.5vw,2rem);
+  font-weight:900; color:var(--gold); letter-spacing:.1em;
+  text-shadow:0 0 20px rgba(245,197,24,.5);
+}
+header p { font-family:'Share Tech Mono',monospace; font-size:.75rem; color:rgba(255,255,255,.4); letter-spacing:.18em; margin-top:5px; }
+
+main { max-width:1100px; margin:0 auto; padding:18px 14px 40px; }
+
+.section-label {
+  font-family:'Orbitron',monospace; font-size:.65rem; letter-spacing:.25em; color:var(--gold);
+  margin-bottom:10px; display:flex; align-items:center; gap:8px;
+}
+.section-label::after { content:''; flex:1; height:1px; background:linear-gradient(to right,var(--gold),transparent); }
+
+/* ═══════════════════════════════════════════
+   NIBBLE DECODER TOOL
+═══════════════════════════════════════════ */
+.nibble-wrap {
+  background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--gold);
+  border-radius:4px; padding:18px; margin-bottom:22px;
+}
+.nibble-intro { font-size:.88rem; color:rgba(255,255,255,.6); margin-bottom:16px; line-height:1.7; }
+.nibble-intro strong { color:var(--gold); }
+.nibble-intro code { font-family:'Share Tech Mono',monospace; background:#1a2530; padding:1px 6px; border-radius:2px; color:var(--bright); }
+
+/* The two nibble blocks side by side */
+.nibble-tool {
+  display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; margin-bottom:18px;
+}
+
+.nibble-block {
+  background:#0a1018; border:1px solid var(--line); border-radius:6px; padding:14px 16px;
+  min-width:220px;
+}
+.nibble-block-title {
+  font-family:'Orbitron',monospace; font-size:.6rem; letter-spacing:.2em;
+  margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--line);
+}
+.nibble-block.msb .nibble-block-title { color:#7eb8f7; }
+.nibble-block.lsb .nibble-block-title { color:#7ef7a8; }
+
+.bit-row {
+  display:flex; gap:8px; align-items:center; margin-bottom:8px;
+}
+
+.place-val {
+  font-family:'Orbitron',monospace; font-size:.8rem; font-weight:700;
+  width:28px; text-align:center; color:rgba(255,255,255,.5);
+}
+.nibble-block.msb .place-val { color:#7eb8f7; }
+.nibble-block.lsb .place-val { color:#7ef7a8; }
+
+/* Toggle bit button */
+.bit-btn {
+  width:44px; height:44px; border-radius:6px; border:2px solid #2a3d52;
+  background:#111820; font-family:'Orbitron',monospace; font-size:1.1rem; font-weight:900;
+  color:#334; cursor:pointer; transition:all .12s; display:flex; align-items:center; justify-content:center;
+  user-select:none;
+}
+.bit-btn.on {
+  background:#1a5c2a; border-color:var(--bright); color:#fff;
+  box-shadow:0 0 10px rgba(34,196,90,.4);
+}
+.nibble-block.msb .bit-btn.on { background:#1a3a7a; border-color:#7eb8f7; box-shadow:0 0 10px rgba(126,184,247,.4); }
+
+.bit-contrib {
+  font-family:'Share Tech Mono',monospace; font-size:.7rem;
+  color:rgba(255,255,255,.25); width:28px; text-align:right;
+}
+.bit-btn.on + .bit-contrib,
+.bit-btn.on ~ .bit-contrib { color:rgba(255,255,255,.6); }
+
+/* Value display */
+.nibble-value-row {
+  display:flex; align-items:center; gap:10px; margin-top:12px;
+  padding-top:10px; border-top:1px solid var(--line);
+}
+.nibble-val-label { font-family:'Share Tech Mono',monospace; font-size:.65rem; color:rgba(255,255,255,.4); }
+.nibble-val {
+  font-family:'Orbitron',monospace; font-size:1.4rem; font-weight:900; color:var(--gold); min-width:28px;
+}
+.nibble-hex {
+  font-family:'Share Tech Mono',monospace; font-size:1rem; color:rgba(255,255,255,.4);
+}
+.nibble-block.msb .nibble-val { color:#7eb8f7; }
+.nibble-block.lsb .nibble-val { color:#7ef7a8; }
+
+/* Combined result panel */
+.decoder-result {
+  background:#0a1018; border:1px solid var(--line); border-radius:6px;
+  padding:14px 16px; min-width:200px; flex:1;
+}
+.decoder-result-title {
+  font-family:'Orbitron',monospace; font-size:.6rem; letter-spacing:.2em; color:var(--gold);
+  margin-bottom:12px; padding-bottom:6px; border-bottom:1px solid var(--line);
+}
+.result-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.result-label { font-family:'Share Tech Mono',monospace; font-size:.65rem; color:rgba(255,255,255,.4); width:90px; }
+.result-val {
+  font-family:'Orbitron',monospace; font-size:1.5rem; font-weight:900; color:var(--gold); min-width:60px;
+}
+.result-val.char-display {
+  font-size:2rem; color:#fff;
+  background:#1a2530; border:1px solid var(--line); border-radius:4px;
+  width:52px; height:52px; display:flex; align-items:center; justify-content:center;
+}
+.result-val.char-display.uppercase { color:var(--gold); border-color:var(--gold); }
+.result-val.char-display.lowercase { color:var(--bright); border-color:var(--bright); }
+
+/* +32 lowercase section */
+.lowercase-hint {
+  margin-top:10px; padding:10px 12px;
+  background:#0d1a10; border:1px solid #1a4020; border-radius:4px;
+  font-family:'Share Tech Mono',monospace; font-size:.72rem; color:rgba(255,255,255,.5);
+  line-height:1.8;
+}
+.lowercase-hint strong { color:var(--bright); }
+.lc-char {
+  font-family:'Orbitron',monospace; font-size:1.1rem; font-weight:900; color:var(--bright);
+  background:#112211; border:1px solid var(--bright); border-radius:3px;
+  padding:0 6px; display:inline-block; margin-left:4px;
+}
+
+/* Example worked row */
+.worked-example {
+  background:#0d1520; border:1px solid var(--line); border-left:3px solid var(--gold);
+  border-radius:3px; padding:12px 14px; margin-bottom:18px;
+  font-family:'Share Tech Mono',monospace; font-size:.78rem; color:rgba(255,255,255,.55); line-height:2;
+}
+.worked-example strong { color:var(--gold); font-family:'Orbitron',monospace; font-size:.7rem; }
+.we-step { display:inline-block; background:#1a2530; border-radius:3px; padding:1px 7px; margin:0 3px; color:#f0f0f0; }
+.we-arrow { color:var(--gold); margin:0 4px; }
+
+/* ═══════════════════════════════════════════
+   PUZZLE
+═══════════════════════════════════════════ */
+.puzzle-layout { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; }
+
+.grid-panel {
+  background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--bright);
+  border-radius:4px; padding:14px; flex-shrink:0;
+}
+table.xword { border-collapse:collapse; }
+table.xword td { width:36px; height:36px; padding:0; position:relative; }
+td.blk { background:#111; }
+td.wht { background:#fff; border:1.5px solid #888; cursor:text; }
+td.wht.hl  { background:#cfe8ff; border-color:#4a90d9; }
+td.wht.act { background:#fff9c4; border-color:var(--gold); }
+td.wht.ok  { background:#b8f5ce; border-color:#22c45a; }
+td.wht.err { background:#fcc;    border-color:#dd2200; }
+.cnum {
+  position:absolute; top:1px; left:2px;
+  font-size:8px; font-family:'Share Tech Mono',monospace; color:#333;
+  pointer-events:none; line-height:1; z-index:1;
+}
+td.wht input {
+  position:absolute; inset:0; width:100%; height:100%;
+  border:none; outline:none; background:transparent;
+  text-align:center; font-family:'Orbitron',monospace; font-size:.95rem; font-weight:700;
+  color:#111; text-transform:uppercase; cursor:pointer; padding-top:10px; caret-color:transparent;
+}
+
+.btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.btn {
+  font-family:'Orbitron',monospace; font-size:.58rem; letter-spacing:.12em;
+  padding:7px 13px; border:none; border-radius:3px; cursor:pointer; transition:all .12s;
+}
+.btn-chk { background:var(--gold); color:#000; }
+.btn-chk:hover { background:#ffd740; }
+.btn-rev { background:var(--bright); color:#000; }
+.btn-rev:hover { background:#2edf60; }
+.btn-rev:disabled, .btn-rev.locked { background:#2a3d52; color:#667; cursor:not-allowed; opacity:.7; }
+.btn-clr { background:#2a3d52; color:#f0f0f0; }
+.btn-clr:hover { background:#3a5068; }
+#score { font-family:'Share Tech Mono',monospace; font-size:.78rem; color:var(--gold); margin-top:8px; min-height:1.1em; }
+#reveal-hint { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:#667; margin-top:4px; min-height:1em; }
+
+/* clues */
+.clues-panel {
+  background:var(--panel); border:1px solid var(--line); border-radius:4px;
+  padding:12px; flex:1; min-width:260px; max-height:680px; overflow-y:auto;
+}
+.clues-panel::-webkit-scrollbar { width:4px; }
+.clues-panel::-webkit-scrollbar-thumb { background:#2a3d52; border-radius:3px; }
+.clue-dir {
+  font-family:'Orbitron',monospace; font-size:.62rem; letter-spacing:.2em; color:var(--bright);
+  padding-bottom:6px; border-bottom:1px solid var(--line); margin-bottom:7px; margin-top:12px;
+}
+.clue-dir:first-child { margin-top:0; }
+.clue {
+  display:flex; gap:6px; padding:6px; border-radius:3px;
+  cursor:pointer; margin-bottom:3px; border:1px solid transparent; transition:background .12s;
+}
+.clue:hover { background:#1a2530; border-color:var(--line); }
+.clue.active { background:#112211; border-color:var(--bright); }
+.clue-n { font-family:'Orbitron',monospace; font-size:.62rem; font-weight:700; color:var(--gold); min-width:18px; padding-top:2px; }
+.clue-hex { font-family:'Share Tech Mono',monospace; font-size:.7rem; color:var(--gold); line-height:1.9; word-break:break-all; }
+.clue-sub { font-size:.7rem; color:rgba(255,255,255,.38); margin-top:1px; }
+
+/* how-to */
+.howto {
+  background:#0d1520; border-left:3px solid var(--gold); border-radius:3px;
+  padding:11px 14px; font-size:.86rem; color:rgba(255,255,255,.6); line-height:1.7; margin-bottom:18px;
+}
+.howto strong { color:var(--gold); }
+.howto code { font-family:'Share Tech Mono',monospace; background:#1a2530; padding:1px 5px; border-radius:2px; color:var(--bright); font-size:.82em; }
+
+/* play-again overlay */
+#play-again-overlay {
+  display:none; position:fixed; inset:0; z-index:100;
+  background:rgba(0,0,0,.85); align-items:center; justify-content:center;
+}
+#play-again-overlay.show { display:flex; }
+.pa-box {
+  background:var(--panel); border:2px solid var(--gold); border-radius:8px;
+  padding:36px 40px; text-align:center; max-width:420px; width:90%;
+  box-shadow:0 0 60px rgba(245,197,24,.25);
+}
+.pa-trophy { font-size:3rem; margin-bottom:12px; }
+.pa-title { font-family:'Orbitron',monospace; font-size:1.2rem; font-weight:900; color:var(--gold); letter-spacing:.08em; margin-bottom:8px; }
+.pa-sub { font-size:.9rem; color:rgba(255,255,255,.55); margin-bottom:6px; line-height:1.6; }
+.pa-score { font-family:'Share Tech Mono',monospace; font-size:.85rem; color:var(--bright); margin-bottom:22px; }
+.pa-btn {
+  font-family:'Orbitron',monospace; font-size:.7rem; letter-spacing:.15em;
+  padding:12px 28px; border:none; border-radius:4px; cursor:pointer;
+  background:var(--gold); color:#000; transition:all .15s; margin:4px;
+}
+.pa-btn:hover { background:#ffd740; transform:translateY(-1px); }
+.pa-btn.secondary { background:#2a3d52; color:#f0f0f0; }
+.pa-btn.secondary:hover { background:#3a5068; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚽ HEX FOOTBALL CROSSWORD</h1>
+  <p id="puzzle-subtitle">PUZZLE 1 · DECODE THE HEX · FILL THE GRID</p>
+</header>
+
+<main>
+
+<div class="howto">
+  <strong>How to play:</strong> Each clue is a sequence of <strong>hex bytes</strong>. Use the <strong>Nibble Decoder</strong> below to convert each byte into a letter — no lookup table!
+  Split the hex digit into <strong>MSB nibble</strong> (left) and <strong>LSB nibble</strong> (right), add up the 8·4·2·1 place values, combine for the ASCII decimal, then read the character.
+  Example: <code>47</code> → MSB <code>4</code> + LSB <code>7</code> → 64+7 = 71 → <strong>G</strong>
+</div>
+
+<!-- ═══ NIBBLE DECODER ═══ -->
+<div class="section-label">🔢 Nibble Decoder — Work Out Any Hex Character</div>
+<div class="nibble-wrap">
+
+  <div class="nibble-intro">
+    A hex byte has two <strong>nibbles</strong> (4 bits each). The <strong>MSB nibble</strong> (left digit) holds the high bits and the <strong>LSB nibble</strong> (right digit) holds the low bits.
+    Toggle the bits on/off to build your value. <strong>Capital A = decimal 65</strong> (hex 41). Add <strong>32</strong> to get lowercase — so lowercase a = 97 (hex 61).
+  </div>
+
+  <!-- Worked example -->
+  <div class="worked-example">
+    <strong>WORKED EXAMPLE — decode hex byte 47:</strong><br>
+    MSB = 4 <span class="we-arrow">→</span> <span class="we-step">0100</span> = 4·8 + 1·4 + 0·2 + 0·1 = <span class="we-step">0+4+0+0 = 4</span> <span class="we-arrow">×16</span> = <span class="we-step">64</span><br>
+    LSB = 7 <span class="we-arrow">→</span> <span class="we-step">0111</span> = 0·8 + 1·4 + 1·2 + 1·1 = <span class="we-step">0+4+2+1 = 7</span><br>
+    Total = 64 + 7 = <span class="we-step">71</span> <span class="we-arrow">→</span> ASCII 71 = <span class="we-step">G</span> &nbsp;✓ &nbsp;(A=65, so G = 65 + 6 = 71)
+  </div>
+
+  <div class="nibble-tool">
+
+    <!-- MSB NIBBLE -->
+    <div class="nibble-block msb">
+      <div class="nibble-block-title">MSB NIBBLE — LEFT HEX DIGIT (× 16)</div>
+      <div class="bit-row">
+        <span class="place-val">8</span>
+        <button class="bit-btn" id="msb0" onclick="toggleBit('msb',0)">0</button>
+        <span class="bit-contrib" id="msb0c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">4</span>
+        <button class="bit-btn" id="msb1" onclick="toggleBit('msb',1)">0</button>
+        <span class="bit-contrib" id="msb1c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">2</span>
+        <button class="bit-btn" id="msb2" onclick="toggleBit('msb',2)">0</button>
+        <span class="bit-contrib" id="msb2c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">1</span>
+        <button class="bit-btn" id="msb3" onclick="toggleBit('msb',3)">0</button>
+        <span class="bit-contrib" id="msb3c">+0</span>
+      </div>
+      <div class="nibble-value-row">
+        <span class="nibble-val-label">Nibble value:</span>
+        <span class="nibble-val" id="msb-val">0</span>
+        <span class="nibble-hex" id="msb-hex">hex 0</span>
+        <span class="nibble-val-label" style="margin-left:4px">× 16 = <span id="msb-x16" style="color:#7eb8f7;font-family:'Orbitron',monospace">0</span></span>
+      </div>
+    </div>
+
+    <!-- LSB NIBBLE -->
+    <div class="nibble-block lsb">
+      <div class="nibble-block-title">LSB NIBBLE — RIGHT HEX DIGIT (× 1)</div>
+      <div class="bit-row">
+        <span class="place-val">8</span>
+        <button class="bit-btn" id="lsb0" onclick="toggleBit('lsb',0)">0</button>
+        <span class="bit-contrib" id="lsb0c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">4</span>
+        <button class="bit-btn" id="lsb1" onclick="toggleBit('lsb',1)">0</button>
+        <span class="bit-contrib" id="lsb1c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">2</span>
+        <button class="bit-btn" id="lsb2" onclick="toggleBit('lsb',2)">0</button>
+        <span class="bit-contrib" id="lsb2c">+0</span>
+      </div>
+      <div class="bit-row">
+        <span class="place-val">1</span>
+        <button class="bit-btn" id="lsb3" onclick="toggleBit('lsb',3)">0</button>
+        <span class="bit-contrib" id="lsb3c">+0</span>
+      </div>
+      <div class="nibble-value-row">
+        <span class="nibble-val-label">Nibble value:</span>
+        <span class="nibble-val" id="lsb-val">0</span>
+        <span class="nibble-hex" id="lsb-hex">hex 0</span>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="decoder-result">
+      <div class="decoder-result-title">⚡ DECODED CHARACTER</div>
+
+      <div class="result-row">
+        <span class="result-label">Decimal:</span>
+        <span class="result-val" id="dec-out" style="color:var(--gold)">0</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">Hex byte:</span>
+        <span class="result-val" style="font-size:1rem;color:rgba(255,255,255,.5)" id="hex-out">00</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">Character:</span>
+        <span class="result-val char-display" id="char-out">?</span>
+      </div>
+
+      <!-- +32 lowercase hint -->
+      <div class="lowercase-hint" id="lc-hint" style="display:none">
+        <strong>This is an UPPERCASE letter.</strong><br>
+        Add <strong>+32</strong> to get lowercase:<br>
+        <span id="lc-calc"></span>
+      </div>
+    </div>
+
+  </div><!-- end nibble-tool -->
+
+  <!-- Quick reference strip -->
+  <div style="background:#0a1018;border:1px solid var(--line);border-radius:4px;padding:10px 14px;font-family:'Share Tech Mono',monospace;font-size:.72rem;color:rgba(255,255,255,.45);line-height:2;">
+    <span style="color:var(--gold);font-family:'Orbitron',monospace;font-size:.6rem;letter-spacing:.15em;">QUICK REFERENCE: </span>
+    &nbsp; A = 65 (41) &nbsp;·&nbsp; B = 66 (42) &nbsp;·&nbsp; Z = 90 (5A) &nbsp;·&nbsp;
+    <span style="color:var(--bright)">a = 97 (61) &nbsp;·&nbsp; z = 122 (7A)</span> &nbsp;·&nbsp;
+    Uppercase A–Z: <span style="color:#7eb8f7">41–5A</span> &nbsp;·&nbsp;
+    Lowercase a–z: <span style="color:var(--bright)">61–7A</span> &nbsp;·&nbsp;
+    <span style="color:var(--gold)">+20 hex (32 dec) converts upper → lower</span>
+  </div>
+
+</div><!-- end nibble-wrap -->
+
+<!-- ═══ CROSSWORD ═══ -->
+<div class="section-label">⚽ Football Crossword — No Table Allowed!</div>
+<div class="puzzle-layout">
+  <div class="grid-panel">
+    <table class="xword" id="xword"></table>
+    <div class="btn-row">
+      <button class="btn btn-chk" onclick="checkAll()">✓ Check Answers</button>
+      <button class="btn btn-rev locked" id="btn-reveal" onclick="revealAll()">👁 Reveal All</button>
+      <button class="btn btn-clr" onclick="clearAll()">✕ Clear</button>
+    </div>
+    <div id="score"></div>
+    <div id="reveal-hint">Fill at least half the grid to unlock Reveal.</div>
+  </div>
+  <div class="clues-panel" id="clues-panel"></div>
+</div>
+
+</main>
+
+<!-- Play Again Overlay -->
+<div id="play-again-overlay">
+  <div class="pa-box">
+    <div class="pa-trophy" id="pa-trophy">🏆</div>
+    <div class="pa-title" id="pa-title">FULL TIME!</div>
+    <div class="pa-sub" id="pa-sub"></div>
+    <div class="pa-score" id="pa-score"></div>
+    <button class="pa-btn" id="pa-next-btn" onclick="nextPuzzle()">⚽ Play Next Puzzle</button>
+    <button class="pa-btn secondary" onclick="closeOverlay()">✕ Stay Here</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  NIBBLE DECODER
+// ═══════════════════════════════════════════════════════════════
+const bits = { msb:[0,0,0,0], lsb:[0,0,0,0] };
+const placeVals = [8,4,2,1];
+
+function toggleBit(nibble, pos) {
+  bits[nibble][pos] ^= 1;
+  updateDecoder();
+}
+
+function updateDecoder() {
+  ['msb','lsb'].forEach(nib => {
+    placeVals.forEach((pv, i) => {
+      const on = bits[nib][i] === 1;
+      const btn = document.getElementById(`${nib}${i}`);
+      const contrib = document.getElementById(`${nib}${i}c`);
+      btn.textContent = bits[nib][i];
+      btn.classList.toggle('on', on);
+      contrib.textContent = on ? `+${pv}` : `+0`;
+    });
+  });
+
+  const msbVal = bits.msb.reduce((s,b,i) => s + b*placeVals[i], 0);
+  const lsbVal = bits.lsb.reduce((s,b,i) => s + b*placeVals[i], 0);
+  const decimal = msbVal * 16 + lsbVal;
+  const hexByte = decimal.toString(16).toUpperCase().padStart(2,'0');
+
+  document.getElementById('msb-val').textContent = msbVal;
+  document.getElementById('msb-hex').textContent = `hex ${msbVal.toString(16).toUpperCase()}`;
+  document.getElementById('msb-x16').textContent = msbVal * 16;
+  document.getElementById('lsb-val').textContent = lsbVal;
+  document.getElementById('lsb-hex').textContent = `hex ${lsbVal.toString(16).toUpperCase()}`;
+  document.getElementById('dec-out').textContent = decimal;
+  document.getElementById('hex-out').textContent = hexByte;
+
+  const charEl = document.getElementById('char-out');
+  const lcHint = document.getElementById('lc-hint');
+  const lcCalc = document.getElementById('lc-calc');
+
+  if (decimal >= 32 && decimal <= 126) {
+    const ch = String.fromCharCode(decimal);
+    charEl.textContent = ch;
+    // Uppercase letter?
+    if (decimal >= 65 && decimal <= 90) {
+      charEl.className = 'result-val char-display uppercase';
+      const lc = decimal + 32;
+      const lcChar = String.fromCharCode(lc);
+      const lcHex = lc.toString(16).toUpperCase();
+      lcCalc.innerHTML = `${decimal} + 32 = <strong>${lc}</strong> (hex ${lcHex}) → <span class="lc-char">${lcChar}</span>`;
+      lcHint.style.display = '';
+    } else if (decimal >= 97 && decimal <= 122) {
+      charEl.className = 'result-val char-display lowercase';
+      lcHint.style.display = 'none';
+    } else {
+      charEl.className = 'result-val char-display';
+      lcHint.style.display = 'none';
+    }
+  } else {
+    charEl.textContent = decimal === 0 ? '—' : '·';
+    charEl.className = 'result-val char-display';
+    lcHint.style.display = 'none';
+  }
+}
+
+// Set decoder to show 'G' (0x47) on load as a demo
+function setDecoderHex(hexByte) {
+  const val = parseInt(hexByte, 16);
+  const msbVal = (val >> 4) & 0xF;
+  const lsbVal = val & 0xF;
+  [0,1,2,3].forEach(i => {
+    bits.msb[i] = (msbVal >> (3-i)) & 1;
+    bits.lsb[i] = (lsbVal >> (3-i)) & 1;
+  });
+  updateDecoder();
+}
+setDecoderHex('47'); // Show 'G' as demo
+
+// ═══════════════════════════════════════════════════════════════
+//  PUZZLE DATA
+// ═══════════════════════════════════════════════════════════════
+const PUZZLES = [
+  // ── PUZZLE 1: The Beautiful Game ────────────────────────────
+  {
+    title: 'Puzzle 1 — The Beautiful Game',
+    grid: [
+//    0    1    2    3    4    5    6    7    8    9   10   11   12
+      ['G', 'O', 'A', 'L', '#', '#', 'P', 'I', 'T', 'C', 'H', '#', '#'], // 0
+      ['O', '#', '#', 'E', '#', '#', 'A', '#', '#', 'O', '#', '#', '#'], // 1
+      ['A', '#', '#', 'A', '#', '#', 'S', '#', '#', 'R', '#', '#', '#'], // 2
+      ['L', '#', '#', 'G', '#', '#', 'S', '#', '#', 'N', '#', '#', '#'], // 3
+      ['I', '#', '#', 'U', '#', '#', '#', '#', '#', 'E', '#', '#', '#'], // 4
+      ['E', '#', '#', 'E', '#', 'R', 'E', 'F', 'E', 'R', 'E', 'E', '#'], // 5
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 6
+      ['T', 'A', 'C', 'K', 'L', 'E', '#', '#', 'F', 'O', 'U', 'L', '#'], // 7
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 8
+      ['O', 'F', 'F', 'S', 'I', 'D', 'E', '#', '#', '#', '#', '#', '#'], // 9
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 10
+      ['P', 'E', 'N', 'A', 'L', 'T', 'Y', '#', '#', '#', '#', '#', '#'], // 11
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 12
+      ['H', 'E', 'A', 'D', 'E', 'R', '#', '#', '#', '#', '#', '#', '#'], // 13
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 14
+      ['S', 'A', 'V', 'E', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 15
+    ],
+    clues: [
+      { n:1,  dir:'A', r:0,  c:0, word:'GOAL',    hint:'Goes in the net — scores a point (4)' },
+      { n:2,  dir:'A', r:0,  c:6, word:'PITCH',   hint:'The green playing surface (5)' },
+      { n:3,  dir:'A', r:5,  c:5, word:'REFEREE', hint:'Official who enforces the rules (7)' },
+      { n:4,  dir:'A', r:7,  c:0, word:'TACKLE',  hint:'Winning the ball from an opponent (6)' },
+      { n:5,  dir:'A', r:7,  c:8, word:'FOUL',    hint:'Illegal challenge — free kick given (4)' },
+      { n:6,  dir:'A', r:9,  c:0, word:'OFFSIDE', hint:'Illegal attacking position (7)' },
+      { n:7,  dir:'A', r:11, c:0, word:'PENALTY', hint:'Spot kick from 12 yards out (7)' },
+      { n:8,  dir:'A', r:13, c:0, word:'HEADER',  hint:'Scoring or clearing with your head (6)' },
+      { n:9,  dir:'A', r:15, c:0, word:'SAVE',    hint:'Goalkeeper stops the shot (4)' },
+      { n:1,  dir:'D', r:0,  c:0, word:'GOALIE',  hint:'Informal name for the goalkeeper (6)' },
+      { n:10, dir:'D', r:0,  c:3, word:'LEAGUE',  hint:'Season-long competition with many clubs (6)' },
+      { n:11, dir:'D', r:0,  c:6, word:'PASS',    hint:'Playing the ball to a teammate (4)' },
+      { n:12, dir:'D', r:0,  c:9, word:'CORNER',  hint:'Kick from the flag when ball exits off defender (6)' },
+    ],
+  },
+
+  // ── PUZZLE 2: Match Day ──────────────────────────────────────
+  {
+    title: 'Puzzle 2 — Match Day',
+    grid: [
+//    0    1    2    3    4    5    6    7    8    9   10   11   12
+      ['K', 'I', 'C', 'K', '#', '#', 'S', 'H', 'I', 'R', 'T', '#', '#'], // 0
+      ['E', '#', 'R', '#', '#', '#', 'T', '#', '#', 'E', '#', '#', '#'], // 1
+      ['E', '#', 'O', '#', '#', '#', 'R', '#', '#', 'D', '#', '#', '#'], // 2
+      ['P', '#', 'S', '#', '#', '#', 'I', '#', '#', '#', '#', '#', '#'], // 3
+      ['#', '#', 'S', '#', '#', '#', 'K', 'E', 'E', 'P', 'E', 'R', '#'], // 4
+      ['#', '#', '#', '#', '#', '#', 'E', '#', '#', '#', '#', '#', '#'], // 5
+      ['W', 'I', 'N', 'G', 'E', 'R', '#', '#', '#', '#', '#', '#', '#'], // 6
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 7
+      ['D', 'R', 'A', 'W', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 8
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 9
+      ['V', 'O', 'L', 'L', 'E', 'Y', '#', '#', '#', '#', '#', '#', '#'], // 10
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 11
+      ['S', 'T', 'R', 'I', 'K', 'E', 'R', '#', '#', '#', '#', '#', '#'], // 12
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 13
+      ['B', 'E', 'N', 'C', 'H', '#', '#', '#', '#', '#', '#', '#', '#'], // 14
+    ],
+    clues: [
+      { n:1,  dir:'A', r:0,  c:0, word:'KICK',    hint:'Strike the ball with your foot (4)' },
+      { n:2,  dir:'A', r:0,  c:6, word:'SHIRT',   hint:'The numbered top players wear (5)' },
+      { n:3,  dir:'A', r:4,  c:6, word:'KEEPER',  hint:'Another name for the goalkeeper (6)' },
+      { n:4,  dir:'A', r:6,  c:0, word:'WINGER',  hint:'Wide attacking player on the flank (6)' },
+      { n:5,  dir:'A', r:8,  c:0, word:'DRAW',    hint:'Match ends level — neither team wins (4)' },
+      { n:6,  dir:'A', r:10, c:0, word:'VOLLEY',  hint:'Striking the ball before it bounces (6)' },
+      { n:7,  dir:'A', r:12, c:0, word:'STRIKER', hint:'Main goal-scoring forward (7)' },
+      { n:8,  dir:'A', r:14, c:0, word:'BENCH',   hint:'Where substitutes wait to come on (5)' },
+      { n:1,  dir:'D', r:0,  c:0, word:'KEEP',    hint:'Goalkeeper\'s main job (4)' },
+      { n:9,  dir:'D', r:0,  c:2, word:'CROSS',   hint:'Ball floated in from the wing (5)' },
+      { n:10, dir:'D', r:0,  c:9, word:'RED',     hint:'Card that sends a player off (3)' },
+      { n:2,  dir:'D', r:0,  c:6, word:'STRIKE',  hint:'Powerful shot toward goal (6)' },
+    ],
+  },
+
+  // ── PUZZLE 3: Cup Final ──────────────────────────────────────
+  // Harder — all words must be decoded from hex with NO hint of the word length in the clue text
+  {
+    title: 'Puzzle 3 — Cup Final (Hard)',
+    grid: [
+//    0    1    2    3    4    5    6    7    8    9   10   11   12
+      ['S', 'Q', 'U', 'A', 'D', '#', 'B', 'O', 'O', 'T', 'S', '#', '#'], // 0
+      ['T', '#', '#', '#', 'R', '#', 'O', '#', '#', '#', 'N', '#', '#'], // 1
+      ['A', '#', '#', '#', 'I', '#', 'X', '#', '#', '#', 'A', '#', '#'], // 2
+      ['D', '#', '#', '#', 'B', '#', '#', '#', '#', '#', 'P', '#', '#'], // 3
+      ['I', '#', '#', '#', 'B', '#', '#', '#', '#', '#', '#', '#', '#'], // 4
+      ['U', '#', '#', '#', 'L', '#', '#', '#', '#', '#', '#', '#', '#'], // 5
+      ['M', 'A', 'N', 'A', 'G', 'E', 'R', '#', '#', '#', '#', '#', '#'], // 6
+      ['#', '#', '#', '#', 'E', '#', '#', '#', '#', '#', '#', '#', '#'], // 7
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 8
+      ['F', 'R', 'E', 'E', 'K', 'I', 'C', 'K', '#', '#', '#', '#', '#'], // 9
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 10
+      ['C', 'A', 'P', 'T', 'A', 'I', 'N', '#', '#', '#', '#', '#', '#'], // 11
+      ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#'], // 12
+      ['T', 'R', 'O', 'P', 'H', 'Y', '#', '#', '#', '#', '#', '#', '#'], // 13
+    ],
+    clues: [
+      { n:1,  dir:'A', r:0,  c:0, word:'SQUAD',   hint:'Group of players selected for the team' },
+      { n:2,  dir:'A', r:0,  c:6, word:'BOOTS',   hint:'Footwear worn on the pitch' },
+      { n:3,  dir:'A', r:6,  c:0, word:'MANAGER', hint:'Person in charge of the team' },
+      { n:4,  dir:'A', r:9,  c:0, word:'FREEKICK', hint:'Awarded after a foul — no defenders (8)' },
+      { n:5,  dir:'A', r:11, c:0, word:'CAPTAIN',  hint:'Player who wears the armband and leads' },
+      { n:6,  dir:'A', r:13, c:0, word:'TROPHY',   hint:'Prize for winning the cup or league' },
+      { n:1,  dir:'D', r:0,  c:0, word:'STADIUM',  hint:'The ground where matches are played' },
+      { n:7,  dir:'D', r:0,  c:4, word:'DRIBBLE',  hint:'Running with the ball at your feet' },
+      { n:2,  dir:'D', r:0,  c:6, word:'BOX',      hint:'Penalty area — shooting from inside the ___' },
+      { n:8,  dir:'D', r:0,  c:10, word:'SNAP',    hint:'Quick shot (4)' },
+    ],
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  HEX CLUE RENDERER
+// ═══════════════════════════════════════════════════════════════
+function toHex(word) {
+  return word.split('').map(ch =>
+    ch.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0')
+  ).join(' ');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let puzzleIndex = 0;
+let GRID, NROWS, NCOLS, CLUES;
+let inputMap = {};
+let curClue = null;
+
+// ═══════════════════════════════════════════════════════════════
+//  LOAD PUZZLE
+// ═══════════════════════════════════════════════════════════════
+function loadPuzzle(idx) {
+  puzzleIndex = idx % PUZZLES.length;
+  const puzzle = PUZZLES[puzzleIndex];
+  GRID  = puzzle.grid;
+  NROWS = GRID.length;
+  NCOLS = GRID[0].length;
+  CLUES = puzzle.clues;
+  inputMap = {};
+  curClue = null;
+
+  document.getElementById('puzzle-subtitle').textContent =
+    puzzle.title.toUpperCase() + ' · DECODE THE HEX · FILL THE GRID';
+
+  // Build number map
+  const startNumMap = {};
+  CLUES.forEach(cl => {
+    const key = `${cl.r},${cl.c}`;
+    if (!startNumMap[key]) startNumMap[key] = cl.n;
+  });
+
+  // Build table
+  const tableEl = document.getElementById('xword');
+  tableEl.innerHTML = '';
+  for (let r = 0; r < NROWS; r++) {
+    const tr = document.createElement('tr');
+    for (let c = 0; c < NCOLS; c++) {
+      const letter = GRID[r][c];
+      const td = document.createElement('td');
+      const key = `${r},${c}`;
+      if (letter === '#') {
+        td.className = 'blk';
+      } else {
+        td.className = 'wht';
+        td.dataset.answer = letter;
+        const num = startNumMap[key];
+        if (num !== undefined) {
+          const sp = document.createElement('span');
+          sp.className = 'cnum';
+          sp.textContent = num;
+          td.appendChild(sp);
+        }
+        const inp = document.createElement('input');
+        inp.maxLength = 1;
+        inp.setAttribute('autocomplete','off');
+        inp.setAttribute('autocorrect','off');
+        inp.setAttribute('spellcheck','false');
+        inp.addEventListener('mousedown', e => { e.preventDefault(); selectCell(r, c); });
+        inp.addEventListener('keydown',   e => handleKey(e, r, c));
+        inp.addEventListener('input',     e => handleInput(e, r, c));
+        td.appendChild(inp);
+        inputMap[key] = inp;
+      }
+      tr.appendChild(td);
+    }
+    tableEl.appendChild(tr);
+  }
+
+  buildCluesPanel();
+  document.getElementById('score').textContent = '';
+  updateRevealButton();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CLUES PANEL
+// ═══════════════════════════════════════════════════════════════
+function buildCluesPanel() {
+  const panel = document.getElementById('clues-panel');
+  panel.innerHTML = '';
+  ['A','D'].forEach(dir => {
+    const dirClues = CLUES.filter(cl => cl.dir === dir);
+    if (!dirClues.length) return;
+    const hdr = document.createElement('div');
+    hdr.className = 'clue-dir';
+    hdr.textContent = dir === 'A' ? '➜ ACROSS' : '↓ DOWN';
+    panel.appendChild(hdr);
+    dirClues.sort((a,b)=>a.n-b.n).forEach(cl => {
+      const div = document.createElement('div');
+      div.className = 'clue';
+      div.id = `clue-${dir}-${cl.n}`;
+      // Show hex bytes on separate lines for readability (one byte per char)
+      const hexBytes = cl.word.split('').map(ch =>
+        ch.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0')
+      );
+      // Group into rows of 4 bytes for long words
+      const hexDisplay = hexBytes.join(' &nbsp; ');
+      div.innerHTML = `
+        <div class="clue-n">${cl.n}</div>
+        <div>
+          <div class="clue-hex">${hexDisplay}</div>
+          <div class="clue-sub">${cl.hint}</div>
+        </div>`;
+      div.addEventListener('click', () => {
+        selectClue(cl);
+        inputMap[`${cl.r},${cl.c}`]?.focus();
+      });
+      panel.appendChild(div);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  REVEAL GATE
+// ═══════════════════════════════════════════════════════════════
+function filledCount() { return Object.values(inputMap).filter(i=>i.value).length; }
+function totalCells()  { return Object.keys(inputMap).length; }
+
+function updateRevealButton() {
+  const btn  = document.getElementById('btn-reveal');
+  const hint = document.getElementById('reveal-hint');
+  const filled = filledCount();
+  const total  = totalCells();
+  const half   = Math.ceil(total / 2);
+  const unlocked = filled >= half;
+  btn.classList.toggle('locked', !unlocked);
+  btn.disabled = !unlocked;
+  if (unlocked) {
+    hint.textContent = '👁 Reveal unlocked — good effort!';
+    hint.style.color = 'var(--bright)';
+  } else {
+    hint.textContent = `Fill at least ${half} of ${total} cells to unlock Reveal. (${filled} so far)`;
+    hint.style.color = '#667';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INTERACTION
+// ═══════════════════════════════════════════════════════════════
+function clueCells(cl) {
+  return [...Array(cl.word.length)].map((_,i) => ({
+    r: cl.dir==='A' ? cl.r     : cl.r + i,
+    c: cl.dir==='A' ? cl.c + i : cl.c,
+  }));
+}
+
+function cluesAt(r, c) {
+  return CLUES.filter(cl => clueCells(cl).some(cell => cell.r===r && cell.c===c));
+}
+
+function clearHL() {
+  document.querySelectorAll('td.wht').forEach(td => td.classList.remove('hl','act'));
+  document.querySelectorAll('.clue').forEach(el => el.classList.remove('active'));
+}
+
+function selectClue(cl) {
+  clearHL();
+  curClue = cl;
+  clueCells(cl).forEach(({r, c}) => {
+    inputMap[`${r},${c}`]?.parentElement.classList.add('hl');
+  });
+  inputMap[`${cl.r},${cl.c}`]?.parentElement.classList.add('act');
+  const el = document.getElementById(`clue-${cl.dir}-${cl.n}`);
+  if (el) { el.classList.add('active'); el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+}
+
+function selectCell(r, c) {
+  const here = cluesAt(r, c);
+  if (!here.length) return;
+  let chosen;
+  if (curClue && here.includes(curClue)) {
+    const others = here.filter(cl => cl !== curClue);
+    chosen = others.length ? others[0] : curClue;
+  } else {
+    chosen = here.find(cl => cl.dir === (curClue ? curClue.dir : 'A')) || here[0];
+  }
+  selectClue(chosen);
+  inputMap[`${r},${c}`]?.parentElement.classList.add('act');
+  inputMap[`${r},${c}`]?.focus();
+}
+
+function handleInput(e, r, c) {
+  const inp = e.target;
+  const raw = inp.value.replace(/[^a-zA-Z]/g,'').toUpperCase();
+  inp.value = raw ? raw.slice(-1) : '';
+  if (raw) advance(r, c);
+  updateRevealButton();
+}
+
+function handleKey(e, r, c) {
+  if (e.key === 'Backspace') {
+    const inp = inputMap[`${r},${c}`];
+    if (inp && inp.value) { inp.value = ''; e.preventDefault(); }
+    else { e.preventDefault(); retreat(r, c); }
+    updateRevealButton();
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    if (!curClue) return;
+    const same = CLUES.filter(cl=>cl.dir===curClue.dir).sort((a,b)=>a.n-b.n);
+    const idx  = same.indexOf(curClue);
+    const next = same[(idx + 1) % same.length];
+    selectClue(next);
+    inputMap[`${next.r},${next.c}`]?.focus();
+  } else if (e.key==='ArrowRight') { e.preventDefault(); trySelectCell(r, c+1); }
+    else if (e.key==='ArrowLeft')  { e.preventDefault(); trySelectCell(r, c-1); }
+    else if (e.key==='ArrowDown')  { e.preventDefault(); trySelectCell(r+1, c); }
+    else if (e.key==='ArrowUp')    { e.preventDefault(); trySelectCell(r-1, c); }
+}
+
+function trySelectCell(r, c) {
+  if (r < 0 || r >= NROWS || c < 0 || c >= NCOLS) return;
+  if (GRID[r][c] !== '#') selectCell(r, c);
+}
+
+function advance(r, c) {
+  if (!curClue) return;
+  const cells = clueCells(curClue);
+  const idx = cells.findIndex(cell => cell.r===r && cell.c===c);
+  if (idx < cells.length - 1) {
+    const {r:nr, c:nc} = cells[idx+1];
+    document.querySelectorAll('td.act').forEach(t=>t.classList.remove('act'));
+    inputMap[`${nr},${nc}`]?.parentElement.classList.add('act');
+    inputMap[`${nr},${nc}`]?.focus();
+  }
+}
+
+function retreat(r, c) {
+  if (!curClue) return;
+  const cells = clueCells(curClue);
+  const idx = cells.findIndex(cell => cell.r===r && cell.c===c);
+  if (idx > 0) {
+    const {r:pr, c:pc} = cells[idx-1];
+    if (inputMap[`${pr},${pc}`]) inputMap[`${pr},${pc}`].value = '';
+    document.querySelectorAll('td.act').forEach(t=>t.classList.remove('act'));
+    inputMap[`${pr},${pc}`]?.parentElement.classList.add('act');
+    inputMap[`${pr},${pc}`]?.focus();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CHECK / REVEAL / CLEAR
+// ═══════════════════════════════════════════════════════════════
+function checkAll() {
+  clearHL();
+  let correct = 0;
+  const total = totalCells();
+  Object.entries(inputMap).forEach(([key, inp]) => {
+    const td = inp.parentElement;
+    td.classList.remove('ok','err');
+    const val = inp.value.toUpperCase();
+    if (val) {
+      if (val === td.dataset.answer) { td.classList.add('ok'); correct++; }
+      else td.classList.add('err');
+    }
+  });
+  const filled = filledCount();
+  const scoreEl = document.getElementById('score');
+  if (filled === 0) { scoreEl.textContent = '⚠ Fill in some answers first!'; return; }
+  if (correct === total) {
+    scoreEl.textContent = '';
+    showOverlay(true, correct, total);
+  } else {
+    scoreEl.textContent = `⚽ ${correct} / ${total} correct  (${filled} of ${total} cells filled)`;
+  }
+}
+
+function revealAll() {
+  if (filledCount() < Math.ceil(totalCells() / 2)) return;
+  clearHL();
+  let correct = 0;
+  const total = totalCells();
+  Object.entries(inputMap).forEach(([, inp]) => {
+    if (inp.value.toUpperCase() === inp.parentElement.dataset.answer) correct++;
+  });
+  Object.entries(inputMap).forEach(([, inp]) => {
+    inp.value = inp.parentElement.dataset.answer;
+    inp.parentElement.classList.remove('err');
+    inp.parentElement.classList.add('ok');
+  });
+  document.getElementById('score').textContent = '';
+  showOverlay(false, correct, total);
+}
+
+function clearAll() {
+  clearHL();
+  Object.values(inputMap).forEach(inp => {
+    inp.value = '';
+    inp.parentElement.classList.remove('ok','err');
+  });
+  document.getElementById('score').textContent = '';
+  curClue = null;
+  updateRevealButton();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PLAY AGAIN OVERLAY
+// ═══════════════════════════════════════════════════════════════
+function showOverlay(perfect, correct, total) {
+  const pct = Math.round((correct / total) * 100);
+  document.getElementById('pa-trophy').textContent  = perfect ? '🏆' : pct >= 70 ? '🥇' : pct >= 40 ? '🥈' : '⚽';
+  document.getElementById('pa-title').textContent   = perfect ? 'FULL TIME! PERFECT SCORE!' : 'ANSWERS REVEALED';
+  document.getElementById('pa-sub').textContent     = perfect
+    ? 'You decoded every hex clue correctly. Brilliant work!'
+    : 'Study the nibble patterns — can you decode faster next time?';
+  document.getElementById('pa-score').textContent   = `${correct} / ${total} correct before reveal`;
+  const hasNext = puzzleIndex + 1 < PUZZLES.length;
+  document.getElementById('pa-next-btn').textContent = hasNext ? '⚽ Play Next Puzzle' : '🔄 Restart from Puzzle 1';
+  document.getElementById('play-again-overlay').classList.add('show');
+}
+
+function nextPuzzle() {
+  document.getElementById('play-again-overlay').classList.remove('show');
+  loadPuzzle((puzzleIndex + 1) % PUZZLES.length);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function closeOverlay() {
+  document.getElementById('play-again-overlay').classList.remove('show');
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+loadPuzzle(0);
+</script>
+</body>
+</html>
